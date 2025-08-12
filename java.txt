@@ -1,0 +1,1040 @@
+
+// Data Storage
+let database = {
+    customers: [],
+    vehicles: [],
+    services: [],
+    mechanics: [],
+    inventory: [],
+    settings: {}
+};
+
+// Initialize the application
+document.addEventListener('DOMContentLoaded', function() {
+    loadData();
+    setupAutosave();
+    updateActiveNav();
+    
+    // Initialize charts if on dashboard
+    if (document.getElementById('serviceStatusChart')) {
+        initCharts();
+    }
+    
+    // Load data for current page
+    const currentPage = window.location.pathname.split('/').pop().replace('.html', '');
+    if (currentPage !== 'index' && currentPage !== '') {
+        loadPageData(currentPage);
+    }
+});
+
+// Load data from localStorage
+function loadData() {
+    const savedData = localStorage.getItem('autocareData');
+    if (savedData) {
+        database = JSON.parse(savedData);
+        console.log('Data loaded from localStorage');
+    } else {
+        // Initialize with sample data if no data exists
+        initializeSampleData();
+        saveData();
+    }
+    
+    // Update UI based on loaded data
+    updateDashboardStats();
+    populateRecentServices();
+}
+
+// Initialize with sample data
+function initializeSampleData() {
+    database = {
+        customers: [
+            { id: 1, name: 'John Doe', email: 'john@example.com', phone: '081234567890', address: 'Jl. Contoh No. 123' },
+            { id: 2, name: 'Jane Smith', email: 'jane@example.com', phone: '082345678901', address: 'Jl. Sample No. 456' }
+        ],
+        vehicles: [
+            { id: 1, customerId: 1, licensePlate: 'B 1234 ABC', brand: 'Toyota', model: 'Avanza', year: 2020 },
+            { id: 2, customerId: 2, licensePlate: 'B 5678 DEF', brand: 'Honda', model: 'Jazz', year: 2019 }
+        ],
+        services: [
+            { id: 1, customerId: 1, vehicleId: 1, date: '2023-05-01', complaint: 'Ganti oli dan servis rutin', status: 'completed', cost: 500000 },
+            { id: 2, customerId: 2, vehicleId: 2, date: '2023-05-02', complaint: 'Periksa rem berbunyi', status: 'in_progress', cost: 750000 }
+        ],
+        mechanics: [
+            { id: 1, name: 'Budi Santoso', specialization: 'Engine', phone: '08111222333', address: 'Jl. Mekanik No. 1' },
+            { id: 2, name: 'Andi Wijaya', specialization: 'Transmission', phone: '08222333444', address: 'Jl. Mekanik No. 2' }
+        ],
+        inventory: [
+            { id: 1, name: 'Oli Mesin', category: 'Consumable', stock: 20, price: 120000 },
+            { id: 2, name: 'Kampas Rem', category: 'Spare Part', stock: 15, price: 250000 }
+        ],
+        settings: {
+            companyName: 'AutoCare',
+            address: 'Jl. Bengkel No. 123',
+            phone: '(021) 1234567',
+            email: 'info@autocare.com'
+        }
+    };
+}
+
+// Save data to localStorage
+function saveData() {
+    localStorage.setItem('autocareData', JSON.stringify(database));
+    showAutosaveNotification();
+}
+
+// Setup autosave every 30 seconds
+function setupAutosave() {
+    setInterval(saveData, 30000);
+    
+    // Also save on beforeunload
+    window.addEventListener('beforeunload', function() {
+        saveData();
+    });
+}
+
+// Show autosave notification
+function showAutosaveNotification() {
+    const notification = document.createElement('div');
+    notification.className = 'autosave-notification';
+    notification.textContent = 'Data tersimpan otomatis';
+    document.body.appendChild(notification);
+    
+    setTimeout(() => {
+        notification.style.display = 'block';
+        setTimeout(() => {
+            notification.style.opacity = '0';
+            setTimeout(() => {
+                notification.remove();
+            }, 500);
+        }, 2000);
+    }, 0);
+}
+
+// Create manual save checkpoint
+function createCheckpoint() {
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const checkpointKey = `autocareCheckpoint_${timestamp}`;
+    localStorage.setItem(checkpointKey, JSON.stringify(database));
+    
+    // Show notification
+    alert(`Checkpoint created: ${timestamp}`);
+}
+
+// Update active navigation
+function updateActiveNav() {
+    const currentPage = window.location.pathname.split('/').pop().replace('.html', '');
+    const navItems = document.querySelectorAll('.sidebar nav ul li');
+    
+    navItems.forEach(item => {
+        item.classList.remove('active');
+        const link = item.querySelector('a');
+        if (link.getAttribute('href').includes(currentPage) || 
+            (currentPage === 'index' && link.getAttribute('href') === '#')) {
+            item.classList.add('active');
+        }
+    });
+}
+
+// Dashboard specific functions
+function updateDashboardStats() {
+    if (!document.getElementById('today-service')) return;
+    
+    const today = new Date().toISOString().split('T')[0];
+    const todayServices = database.services.filter(s => s.date === today).length;
+    const completedServices = database.services.filter(s => s.status === 'completed').length;
+    const inProgressServices = database.services.filter(s => s.status === 'in_progress').length;
+    
+    // Calculate monthly income
+    const currentMonth = new Date().getMonth() + 1;
+    const currentYear = new Date().getFullYear();
+    const monthlyIncome = database.services
+        .filter(s => {
+            const serviceDate = new Date(s.date);
+            return serviceDate.getMonth() + 1 === currentMonth && 
+                   serviceDate.getFullYear() === currentYear &&
+                   s.status === 'completed';
+        })
+        .reduce((sum, service) => sum + (service.cost || 0), 0);
+    
+    document.getElementById('today-service').textContent = todayServices;
+    document.getElementById('completed-service').textContent = completedServices;
+    document.getElementById('in-progress').textContent = inProgressServices;
+    document.getElementById('monthly-income').textContent = `Rp ${monthlyIncome.toLocaleString('id-ID')}`;
+}
+
+function populateRecentServices() {
+    if (!document.getElementById('recent-service-table')) return;
+    
+    const tbody = document.querySelector('#recent-service-table tbody');
+    tbody.innerHTML = '';
+    
+    // Sort by date descending and get last 5
+    const recentServices = [...database.services]
+        .sort((a, b) => new Date(b.date) - new Date(a.date))
+        .slice(0, 5);
+    
+    recentServices.forEach(service => {
+        const customer = database.customers.find(c => c.id === service.customerId);
+        const vehicle = database.vehicles.find(v => v.id === service.vehicleId);
+        
+        if (!customer || !vehicle) return;
+        
+        const row = document.createElement('tr');
+        
+        row.innerHTML = `
+            <td>SRV-${service.id.toString().padStart(4, '0')}</td>
+            <td>${customer.name}</td>
+            <td>${vehicle.brand} ${vehicle.model} (${vehicle.licensePlate})</td>
+            <td><span class="status-badge ${getStatusClass(service.status)}">${getStatusText(service.status)}</span></td>
+            <td>
+                <button class="btn-action btn-edit" onclick="editService(${service.id})"><i class="fas fa-edit"></i></button>
+                <button class="btn-action btn-delete" onclick="deleteService(${service.id})"><i class="fas fa-trash"></i></button>
+            </td>
+        `;
+        
+        tbody.appendChild(row);
+    });
+}
+
+function getStatusClass(status) {
+    switch(status) {
+        case 'waiting': return 'status-waiting';
+        case 'diagnosis': return 'status-diagnosis';
+        case 'in_progress': return 'status-repair';
+        case 'completed': return 'status-completed';
+        default: return '';
+    }
+}
+
+function getStatusText(status) {
+    switch(status) {
+        case 'waiting': return 'Menunggu';
+        case 'diagnosis': return 'Diagnosis';
+        case 'in_progress': return 'Perbaikan';
+        case 'completed': return 'Selesai';
+        default: return status;
+    }
+}
+
+function initCharts() {
+    const ctx = document.getElementById('serviceStatusChart').getContext('2d');
+    
+    const statusCounts = {
+        waiting: database.services.filter(s => s.status === 'waiting').length,
+        diagnosis: database.services.filter(s => s.status === 'diagnosis').length,
+        in_progress: database.services.filter(s => s.status === 'in_progress').length,
+        completed: database.services.filter(s => s.status === 'completed').length
+    };
+    
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Menunggu', 'Diagnosis', 'Perbaikan', 'Selesai'],
+            datasets: [{
+                data: Object.values(statusCounts),
+                backgroundColor: [
+                    '#fff3cd',
+                    '#cce5ff',
+                    '#ffe8cc',
+                    '#d4edda'
+                ],
+                borderColor: [
+                    '#856404',
+                    '#004085',
+                    '#804d00',
+                    '#155724'
+                ],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                }
+            }
+        }
+    });
+}
+
+// Modal functions
+function openNewServiceModal() {
+    document.getElementById('newServiceModal').style.display = 'block';
+    populateCustomerDropdown();
+}
+
+function closeModal(modalId) {
+    document.getElementById(modalId).style.display = 'none';
+}
+
+function populateCustomerDropdown() {
+    const select = document.getElementById('customerSelect');
+    select.innerHTML = '<option value="">Pilih Pelanggan</option>';
+    
+    database.customers.forEach(customer => {
+        const option = document.createElement('option');
+        option.value = customer.id;
+        option.textContent = customer.name;
+        select.appendChild(option);
+    });
+}
+
+function populateVehicleDropdown(customerId) {
+    const select = document.getElementById('vehicleSelect');
+    select.innerHTML = '<option value="">Pilih Kendaraan</option>';
+    
+    database.vehicles
+        .filter(vehicle => vehicle.customerId == customerId)
+        .forEach(vehicle => {
+            const option = document.createElement('option');
+            option.value = vehicle.id;
+            option.textContent = `${vehicle.brand} ${vehicle.model} (${vehicle.licensePlate})`;
+            select.appendChild(option);
+        });
+}
+
+// Event listeners for modals
+document.getElementById('customerSelect').addEventListener('change', function() {
+    if (this.value) {
+        populateVehicleDropdown(this.value);
+    }
+});
+
+document.getElementById('serviceForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const customerId = parseInt(document.getElementById('customerSelect').value);
+    const vehicleId = parseInt(document.getElementById('vehicleSelect').value);
+    const complaint = document.getElementById('complaint').value;
+    
+    const newService = {
+        id: database.services.length > 0 ? Math.max(...database.services.map(s => s.id)) + 1 : 1,
+        customerId,
+        vehicleId,
+        date: new Date().toISOString().split('T')[0],
+        complaint,
+        status: 'waiting',
+        cost: 0
+    };
+    
+    database.services.push(newService);
+    saveData();
+    closeModal('newServiceModal');
+    populateRecentServices();
+    updateDashboardStats();
+    
+    // Reset form
+    this.reset();
+});
+
+// Page specific data loading
+function loadPageData(page) {
+    switch(page) {
+        case 'pelanggan':
+            renderCustomersTable();
+            break;
+        case 'kendaraan':
+            renderVehiclesTable();
+            break;
+        case 'service':
+            renderServicesTable();
+            break;
+        case 'mekanik':
+            renderMechanicsTable();
+            break;
+        case 'inventaris':
+            renderInventoryTable();
+            break;
+        case 'laporan':
+            renderReports();
+            break;
+        case 'pengaturan':
+            renderSettingsForm();
+            break;
+    }
+}
+
+// Customers page
+function renderCustomersTable() {
+    const tbody = document.querySelector('#customersTable tbody');
+    if (!tbody) return;
+    
+    tbody.innerHTML = '';
+    
+    database.customers.forEach(customer => {
+        const row = document.createElement('tr');
+        
+        row.innerHTML = `
+            <td>${customer.id}</td>
+            <td>${customer.name}</td>
+            <td>${customer.email}</td>
+            <td>${customer.phone}</td>
+            <td>${customer.address}</td>
+            <td>
+                <button class="btn-action btn-edit" onclick="editCustomer(${customer.id})"><i class="fas fa-edit"></i></button>
+                <button class="btn-action btn-delete" onclick="deleteCustomer(${customer.id})"><i class="fas fa-trash"></i></button>
+            </td>
+        `;
+        
+        tbody.appendChild(row);
+    });
+}
+
+function openNewCustomerModal() {
+    document.getElementById('newCustomerModal').style.display = 'block';
+    document.getElementById('customerForm').reset();
+    document.getElementById('customerForm').dataset.id = '';
+}
+
+function saveCustomer(e) {
+    e.preventDefault();
+    
+    const form = e.target;
+    const id = form.dataset.id ? parseInt(form.dataset.id) : database.customers.length > 0 ? Math.max(...database.customers.map(c => c.id)) + 1 : 1;
+    
+    const customer = {
+        id,
+        name: form.name.value,
+        email: form.email.value,
+        phone: form.phone.value,
+        address: form.address.value
+    };
+    
+    if (form.dataset.id) {
+        // Update existing customer
+        const index = database.customers.findIndex(c => c.id === id);
+        if (index !== -1) {
+            database.customers[index] = customer;
+        }
+    } else {
+        // Add new customer
+        database.customers.push(customer);
+    }
+    
+    saveData();
+    closeModal('newCustomerModal');
+    renderCustomersTable();
+}
+
+function editCustomer(id) {
+    const customer = database.customers.find(c => c.id === id);
+    if (!customer) return;
+    
+    const form = document.getElementById('customerForm');
+    form.name.value = customer.name;
+    form.email.value = customer.email;
+    form.phone.value = customer.phone;
+    form.address.value = customer.address;
+    form.dataset.id = customer.id;
+    
+    document.getElementById('newCustomerModal').style.display = 'block';
+}
+
+function deleteCustomer(id) {
+    if (confirm('Apakah Anda yakin ingin menghapus pelanggan ini?')) {
+        database.customers = database.customers.filter(c => c.id !== id);
+        
+        // Also delete associated vehicles
+        database.vehicles = database.vehicles.filter(v => {
+            if (v.customerId === id) {
+                // Also delete services for this vehicle
+                database.services = database.services.filter(s => s.vehicleId !== v.id);
+                return false;
+            }
+            return true;
+        });
+        
+        saveData();
+        renderCustomersTable();
+    }
+}
+
+// Vehicles page
+function renderVehiclesTable() {
+    const tbody = document.querySelector('#vehiclesTable tbody');
+    if (!tbody) return;
+    
+    tbody.innerHTML = '';
+    
+    database.vehicles.forEach(vehicle => {
+        const customer = database.customers.find(c => c.id === vehicle.customerId);
+        const customerName = customer ? customer.name : 'Unknown';
+        
+        const row = document.createElement('tr');
+        
+        row.innerHTML = `
+            <td>${vehicle.id}</td>
+            <td>${customerName}</td>
+            <td>${vehicle.licensePlate}</td>
+            <td>${vehicle.brand}</td>
+            <td>${vehicle.model}</td>
+            <td>${vehicle.year}</td>
+            <td>
+                <button class="btn-action btn-edit" onclick="editVehicle(${vehicle.id})"><i class="fas fa-edit"></i></button>
+                <button class="btn-action btn-delete" onclick="deleteVehicle(${vehicle.id})"><i class="fas fa-trash"></i></button>
+            </td>
+        `;
+        
+        tbody.appendChild(row);
+    });
+}
+
+function openNewVehicleModal() {
+    document.getElementById('newVehicleModal').style.display = 'block';
+    document.getElementById('vehicleForm').reset();
+    document.getElementById('vehicleForm').dataset.id = '';
+    
+    // Populate customer dropdown
+    const customerSelect = document.getElementById('vehicleCustomerSelect');
+    customerSelect.innerHTML = '<option value="">Pilih Pelanggan</option>';
+    
+    database.customers.forEach(customer => {
+        const option = document.createElement('option');
+        option.value = customer.id;
+        option.textContent = customer.name;
+        customerSelect.appendChild(option);
+    });
+}
+
+function saveVehicle(e) {
+    e.preventDefault();
+    
+    const form = e.target;
+    const id = form.dataset.id ? parseInt(form.dataset.id) : database.vehicles.length > 0 ? Math.max(...database.vehicles.map(v => v.id)) + 1 : 1;
+    
+    const vehicle = {
+        id,
+        customerId: parseInt(form.customerId.value),
+        licensePlate: form.licensePlate.value,
+        brand: form.brand.value,
+        model: form.model.value,
+        year: parseInt(form.year.value)
+    };
+    
+    if (form.dataset.id) {
+        // Update existing vehicle
+        const index = database.vehicles.findIndex(v => v.id === id);
+        if (index !== -1) {
+            database.vehicles[index] = vehicle;
+        }
+    } else {
+        // Add new vehicle
+        database.vehicles.push(vehicle);
+    }
+    
+    saveData();
+    closeModal('newVehicleModal');
+    renderVehiclesTable();
+}
+
+function editVehicle(id) {
+    const vehicle = database.vehicles.find(v => v.id === id);
+    if (!vehicle) return;
+    
+    const form = document.getElementById('vehicleForm');
+    form.customerId.value = vehicle.customerId;
+    form.licensePlate.value = vehicle.licensePlate;
+    form.brand.value = vehicle.brand;
+    form.model.value = vehicle.model;
+    form.year.value = vehicle.year;
+    form.dataset.id = vehicle.id;
+    
+    // Populate customer dropdown
+    const customerSelect = document.getElementById('vehicleCustomerSelect');
+    customerSelect.innerHTML = '<option value="">Pilih Pelanggan</option>';
+    
+    database.customers.forEach(customer => {
+        const option = document.createElement('option');
+        option.value = customer.id;
+        option.textContent = customer.name;
+        option.selected = customer.id === vehicle.customerId;
+        customerSelect.appendChild(option);
+    });
+    
+    document.getElementById('newVehicleModal').style.display = 'block';
+}
+
+function deleteVehicle(id) {
+    if (confirm('Apakah Anda yakin ingin menghapus kendaraan ini?')) {
+        database.vehicles = database.vehicles.filter(v => v.id !== id);
+        
+        // Also delete associated services
+        database.services = database.services.filter(s => s.vehicleId !== id);
+        
+        saveData();
+        renderVehiclesTable();
+    }
+}
+
+// Services page
+function renderServicesTable() {
+    const tbody = document.querySelector('#servicesTable tbody');
+    if (!tbody) return;
+    
+    tbody.innerHTML = '';
+    
+    database.services.forEach(service => {
+        const customer = database.customers.find(c => c.id === service.customerId);
+        const vehicle = database.vehicles.find(v => v.id === service.vehicleId);
+        
+        if (!customer || !vehicle) return;
+        
+        const row = document.createElement('tr');
+        
+        row.innerHTML = `
+            <td>SRV-${service.id.toString().padStart(4, '0')}</td>
+            <td>${customer.name}</td>
+            <td>${vehicle.brand} ${vehicle.model} (${vehicle.licensePlate})</td>
+            <td>${service.date}</td>
+            <td><span class="status-badge ${getStatusClass(service.status)}">${getStatusText(service.status)}</span></td>
+            <td>Rp ${service.cost.toLocaleString('id-ID')}</td>
+            <td>
+                <button class="btn-action btn-edit" onclick="editService(${service.id})"><i class="fas fa-edit"></i></button>
+                <button class="btn-action btn-delete" onclick="deleteService(${service.id})"><i class="fas fa-trash"></i></button>
+            </td>
+        `;
+        
+        tbody.appendChild(row);
+    });
+}
+
+function openNewServiceModal() {
+    document.getElementById('newServiceModal').style.display = 'block';
+    document.getElementById('serviceForm').reset();
+    
+    populateCustomerDropdown();
+    populateVehicleDropdown();
+}
+
+function saveService(e) {
+    e.preventDefault();
+    
+    const form = e.target;
+    const id = form.dataset.id ? parseInt(form.dataset.id) : database.services.length > 0 ? Math.max(...database.services.map(s => s.id)) + 1 : 1;
+    
+    const service = {
+        id,
+        customerId: parseInt(form.customerId.value),
+        vehicleId: parseInt(form.vehicleId.value),
+        date: form.date.value || new Date().toISOString().split('T')[0],
+        complaint: form.complaint.value,
+        status: form.status.value || 'waiting',
+        cost: parseFloat(form.cost.value) || 0,
+        mechanicId: form.mechanicId.value ? parseInt(form.mechanicId.value) : null,
+        partsUsed: [] // This would be populated from another form in a real app
+    };
+    
+    if (form.dataset.id) {
+        // Update existing service
+        const index = database.services.findIndex(s => s.id === id);
+        if (index !== -1) {
+            database.services[index] = service;
+        }
+    } else {
+        // Add new service
+        database.services.push(service);
+    }
+    
+    saveData();
+    closeModal('newServiceModal');
+    renderServicesTable();
+}
+
+function editService(id) {
+    const service = database.services.find(s => s.id === id);
+    if (!service) return;
+    
+    const form = document.getElementById('serviceForm');
+    form.customerId.value = service.customerId;
+    populateVehicleDropdown(service.customerId);
+    
+    // Need to set vehicle after dropdown is populated
+    setTimeout(() => {
+        form.vehicleId.value = service.vehicleId;
+    }, 100);
+    
+    form.date.value = service.date;
+    form.complaint.value = service.complaint;
+    form.status.value = service.status;
+    form.cost.value = service.cost;
+    form.dataset.id = service.id;
+    
+    // Populate mechanic dropdown if exists
+    if (document.getElementById('mechanicId')) {
+        const mechanicSelect = document.getElementById('mechanicId');
+        mechanicSelect.innerHTML = '<option value="">Pilih Mekanik</option>';
+        
+        database.mechanics.forEach(mechanic => {
+            const option = document.createElement('option');
+            option.value = mechanic.id;
+            option.textContent = mechanic.name;
+            option.selected = mechanic.id === service.mechanicId;
+            mechanicSelect.appendChild(option);
+        });
+    }
+    
+    document.getElementById('newServiceModal').style.display = 'block';
+}
+
+function deleteService(id) {
+    if (confirm('Apakah Anda yakin ingin menghapus service ini?')) {
+        database.services = database.services.filter(s => s.id !== id);
+        saveData();
+        renderServicesTable();
+    }
+}
+
+// Mechanics page
+function renderMechanicsTable() {
+    const tbody = document.querySelector('#mechanicsTable tbody');
+    if (!tbody) return;
+    
+    tbody.innerHTML = '';
+    
+    database.mechanics.forEach(mechanic => {
+        const row = document.createElement('tr');
+        
+        row.innerHTML = `
+            <td>${mechanic.id}</td>
+            <td>${mechanic.name}</td>
+            <td>${mechanic.specialization}</td>
+            <td>${mechanic.phone}</td>
+            <td>${mechanic.address}</td>
+            <td>
+                <button class="btn-action btn-edit" onclick="editMechanic(${mechanic.id})"><i class="fas fa-edit"></i></button>
+                <button class="btn-action btn-delete" onclick="deleteMechanic(${mechanic.id})"><i class="fas fa-trash"></i></button>
+            </td>
+        `;
+        
+        tbody.appendChild(row);
+    });
+}
+
+function openNewMechanicModal() {
+    document.getElementById('newMechanicModal').style.display = 'block';
+    document.getElementById('mechanicForm').reset();
+    document.getElementById('mechanicForm').dataset.id = '';
+}
+
+function saveMechanic(e) {
+    e.preventDefault();
+    
+    const form = e.target;
+    const id = form.dataset.id ? parseInt(form.dataset.id) : database.mechanics.length > 0 ? Math.max(...database.mechanics.map(m => m.id)) + 1 : 1;
+    
+    const mechanic = {
+        id,
+        name: form.name.value,
+        specialization: form.specialization.value,
+        phone: form.phone.value,
+        address: form.address.value
+    };
+    
+    if (form.dataset.id) {
+        // Update existing mechanic
+        const index = database.mechanics.findIndex(m => m.id === id);
+        if (index !== -1) {
+            database.mechanics[index] = mechanic;
+        }
+    } else {
+        // Add new mechanic
+        database.mechanics.push(mechanic);
+    }
+    
+    saveData();
+    closeModal('newMechanicModal');
+    renderMechanicsTable();
+}
+
+function editMechanic(id) {
+    const mechanic = database.mechanics.find(m => m.id === id);
+    if (!mechanic) return;
+    
+    const form = document.getElementById('mechanicForm');
+    form.name.value = mechanic.name;
+    form.specialization.value = mechanic.specialization;
+    form.phone.value = mechanic.phone;
+    form.address.value = mechanic.address;
+    form.dataset.id = mechanic.id;
+    
+    document.getElementById('newMechanicModal').style.display = 'block';
+}
+
+function deleteMechanic(id) {
+    if (confirm('Apakah Anda yakin ingin menghapus mekanik ini?')) {
+        database.mechanics = database.mechanics.filter(m => m.id !== id);
+        saveData();
+        renderMechanicsTable();
+    }
+}
+
+// Inventory page
+function renderInventoryTable() {
+    const tbody = document.querySelector('#inventoryTable tbody');
+    if (!tbody) return;
+    
+    tbody.innerHTML = '';
+    
+    database.inventory.forEach(item => {
+        const row = document.createElement('tr');
+        
+        row.innerHTML = `
+            <td>${item.id}</td>
+            <td>${item.name}</td>
+            <td>${item.category}</td>
+            <td>${item.stock}</td>
+            <td>Rp ${item.price.toLocaleString('id-ID')}</td>
+            <td>
+                <button class="btn-action btn-edit" onclick="editInventoryItem(${item.id})"><i class="fas fa-edit"></i></button>
+                <button class="btn-action btn-delete" onclick="deleteInventoryItem(${item.id})"><i class="fas fa-trash"></i></button>
+            </td>
+        `;
+        
+        tbody.appendChild(row);
+    });
+}
+
+function openNewInventoryModal() {
+    document.getElementById('newInventoryModal').style.display = 'block';
+    document.getElementById('inventoryForm').reset();
+    document.getElementById('inventoryForm').dataset.id = '';
+}
+
+function saveInventoryItem(e) {
+    e.preventDefault();
+    
+    const form = e.target;
+    const id = form.dataset.id ? parseInt(form.dataset.id) : database.inventory.length > 0 ? Math.max(...database.inventory.map(i => i.id)) + 1 : 1;
+    
+    const item = {
+        id,
+        name: form.name.value,
+        category: form.category.value,
+        stock: parseInt(form.stock.value) || 0,
+        price: parseFloat(form.price.value) || 0
+    };
+    
+    if (form.dataset.id) {
+        // Update existing item
+        const index = database.inventory.findIndex(i => i.id === id);
+        if (index !== -1) {
+            database.inventory[index] = item;
+        }
+    } else {
+        // Add new item
+        database.inventory.push(item);
+    }
+    
+    saveData();
+    closeModal('newInventoryModal');
+    renderInventoryTable();
+}
+
+function editInventoryItem(id) {
+    const item = database.inventory.find(i => i.id === id);
+    if (!item) return;
+    
+    const form = document.getElementById('inventoryForm');
+    form.name.value = item.name;
+    form.category.value = item.category;
+    form.stock.value = item.stock;
+    form.price.value = item.price;
+    form.dataset.id = item.id;
+    
+    document.getElementById('newInventoryModal').style.display = 'block';
+}
+
+function deleteInventoryItem(id) {
+    if (confirm('Apakah Anda yakin ingin menghapus item ini?')) {
+        database.inventory = database.inventory.filter(i => i.id !== id);
+        saveData();
+        renderInventoryTable();
+    }
+}
+
+// Reports page
+function renderReports() {
+    if (!document.getElementById('reportsContainer')) return;
+    
+    // Monthly income chart
+    const monthlyIncomeCtx = document.getElementById('monthlyIncomeChart').getContext('2d');
+    
+    // Get data for last 6 months
+    const months = [];
+    const incomeData = [];
+    const now = new Date();
+    
+    for (let i = 5; i >= 0; i--) {
+        const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        months.push(date.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' }));
+        
+        const month = date.getMonth() + 1;
+        const year = date.getFullYear();
+        
+        const monthlyIncome = database.services
+            .filter(s => {
+                const serviceDate = new Date(s.date);
+                return serviceDate.getMonth() + 1 === month && 
+                       serviceDate.getFullYear() === year &&
+                       s.status === 'completed';
+            })
+            .reduce((sum, service) => sum + (service.cost || 0), 0);
+            
+        incomeData.push(monthlyIncome);
+    }
+    
+    new Chart(monthlyIncomeCtx, {
+        type: 'bar',
+        data: {
+            labels: months,
+            datasets: [{
+                label: 'Pendapatan',
+                data: incomeData,
+                backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                borderColor: 'rgba(54, 162, 235, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false
+                },
+                title: {
+                    display: true,
+                    text: 'Pendapatan Bulanan'
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return 'Rp ' + value.toLocaleString('id-ID');
+                        }
+                    }
+                }
+            }
+        }
+    });
+    
+    // Popular services
+    const popularServicesCtx = document.getElementById('popularServicesChart').getContext('2d');
+    
+    // This would be more sophisticated in a real app
+    const complaintCounts = {};
+    database.services.forEach(service => {
+        const complaint = service.complaint.split('\n')[0]; // Take first line of complaint
+        complaintCounts[complaint] = (complaintCounts[complaint] || 0) + 1;
+    });
+    
+    const sortedComplaints = Object.entries(complaintCounts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5);
+    
+    new Chart(popularServicesCtx, {
+        type: 'pie',
+        data: {
+            labels: sortedComplaints.map(c => c[0]),
+            datasets: [{
+                data: sortedComplaints.map(c => c[1]),
+                backgroundColor: [
+                    'rgba(255, 99, 132, 0.5)',
+                    'rgba(54, 162, 235, 0.5)',
+                    'rgba(255, 206, 86, 0.5)',
+                    'rgba(75, 192, 192, 0.5)',
+                    'rgba(153, 102, 255, 0.5)'
+                ],
+                borderColor: [
+                    'rgba(255, 99, 132, 1)',
+                    'rgba(54, 162, 235, 1)',
+                    'rgba(255, 206, 86, 1)',
+                    'rgba(75, 192, 192, 1)',
+                    'rgba(153, 102, 255, 1)'
+                ],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                title: {
+                    display: true,
+                    text: 'Keluhan Paling Sering'
+                }
+            }
+        }
+    });
+}
+
+// Settings page
+function renderSettingsForm() {
+    if (!document.getElementById('settingsForm')) return;
+    
+    const form = document.getElementById('settingsForm');
+    form.companyName.value = database.settings.companyName || '';
+    form.address.value = database.settings.address || '';
+    form.phone.value = database.settings.phone || '';
+    form.email.value = database.settings.email || '';
+}
+
+function saveSettings(e) {
+    e.preventDefault();
+    
+    const form = e.target;
+    
+    database.settings = {
+        companyName: form.companyName.value,
+        address: form.address.value,
+        phone: form.phone.value,
+        email: form.email.value
+    };
+    
+    saveData();
+    alert('Pengaturan berhasil disimpan');
+}
+
+// Export and Import functions
+function exportData() {
+    const dataStr = JSON.stringify(database);
+    const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+    
+    const exportFileDefaultName = `autocare-backup-${new Date().toISOString().split('T')[0]}.json`;
+    
+    const linkElement = document.createElement('a');
+    linkElement.setAttribute('href', dataUri);
+    linkElement.setAttribute('download', exportFileDefaultName);
+    linkElement.click();
+}
+
+function importData() {
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = '.json';
+    
+    fileInput.onchange = e => {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        
+        reader.onload = event => {
+            try {
+                const importedData = JSON.parse(event.target.result);
+                
+                if (confirm('Apakah Anda yakin ingin mengimpor data ini? Data saat ini akan diganti.')) {
+                    database = importedData;
+                    saveData();
+                    alert('Data berhasil diimpor');
+                    location.reload();
+                }
+            } catch (error) {
+                alert('Gagal mengimpor data: Format file tidak valid');
+            }
+        };
+        
+        reader.readAsText(file);
+    };
+    
+    fileInput.click();
+}

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoCare - Laporan</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="css/style.css" rel="stylesheet">
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="logo">
+                <i class="fas fa-car-side"></i>
+                <span>AutoCare</span>
+            </div>
+            <nav>
+                <ul>
+                    <li><a href="index.html"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+                    <li><a href="pelanggan.html"><i class="fas fa-users"></i> Pelanggan</a></li>
+                    <li><a href="kendaraan.html"><i class="fas fa-car"></i> Kendaraan</a></li>
+                    <li><a href="service.html"><i class="fas fa-tools"></i> Service</a></li>
+                    <li><a href="mekanik.html"><i class="fas fa-user-cog"></i> Mekanik</a></li>
+                    <li><a href="inventaris.html"><i class="fas fa-boxes"></i> Inventaris</a></li>
+                    <li class="active"><a href="laporan.html"><i class="fas fa-chart-bar"></i> Laporan</a></li>
+                    <li><a href="pengaturan.html"><i class="fas fa-cog"></i> Pengaturan</a></li>
+                </ul>
+            </nav>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Header -->
+            <header>
+                <div class="header-left">
+                    <h1>Laporan</h1>
+                </div>
+                <div class="header-right">
+                    <div class="search-box">
+                        <input type="text" placeholder="Cari...">
+                        <i class="fas fa-search"></i>
+                    </div>
+                    <div class="user-profile">
+                        <img src="images/avatar.jpg" alt="User">
+                        <span>Admin</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Checkpoint Button -->
+            <div class="checkpoint-container">
+                <button class="checkpoint-btn" onclick="createCheckpoint()">
+                    <i class="fas fa-save"></i> Checkpoint
+                </button>
+            </div>
+
+            <!-- Reports Content -->
+            <div class="content-row">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Pendapatan Bulanan</h3>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="monthlyIncomeChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Keluhan Paling Sering</h3>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="popularServicesChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="data-table-container">
+                <div class="table-header">
+                    <h3 class="table-title">Laporan Service</h3>
+                    <div class="search-filter">
+                        <input type="date" id="reportDateFrom" placeholder="Dari Tanggal">
+                        <input type="date" id="reportDateTo" placeholder="Sampai Tanggal">
+                        <button class="btn btn-primary" onclick="generateServiceReport()">Generate</button>
+                    </div>
+                </div>
+                
+                <table id="serviceReportTable">
+                    <thead>
+                        <tr>
+                            <th>No. Service</th>
+                            <th>Tanggal</th>
+                            <th>Pelanggan</th>
+                            <th>Kendaraan</th>
+                            <th>Biaya</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Data akan diisi oleh JavaScript -->
+                    </tbody>
+                </table>
+                
+                <div class="form-actions" style="margin-top: 20px;">
+                    <button class="btn btn-primary" onclick="exportReportToPDF()">
+                        <i class="fas fa-file-pdf"></i> Export PDF
+                    </button>
+                    <button class="btn btn-secondary" onclick="exportReportToExcel()">
+                        <i class="fas fa-file-excel"></i> Export Excel
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Autosave Notification -->
+    <div class="autosave-notification">Data tersimpan otomatis</div>
+
+    <!-- JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="js/script.js"></script>
+</body>
+</html>

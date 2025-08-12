@@ -1,0 +1,49 @@
+{
+  "customers": [
+    {
+      "address": "jl.bintarO jaya",
+      "email": "fadel@gmail.com",
+      "id": 1,
+      "name": "Fadel",
+      "phone": "081413262520"
+    }
+  ],
+  "inventory": [],
+  "mechanics": [
+    {
+      "address": "jl.cempaka jakarta ",
+      "id": 1,
+      "name": "UCUP",
+      "phone": "08767445454",
+      "specialization": "mobil"
+    }
+  ],
+  "services": [
+    {
+      "complaint": "kebelah 4 bagian",
+      "cost": 50000000,
+      "customerId": 1,
+      "date": "2025-08-09",
+      "id": 2,
+      "mechanicId": 1,
+      "status": "completed",
+      "vehicleId": 1
+    }
+  ],
+  "settings": {
+    "address": "",
+    "companyName": "",
+    "email": "",
+    "phone": ""
+  },
+  "vehicles": [
+    {
+      "brand": "Nissan",
+      "customerId": 1,
+      "id": 1,
+      "licensePlate": "f4d3l",
+      "model": "Navara",
+      "year": 2023
+    }
+  ]
+}

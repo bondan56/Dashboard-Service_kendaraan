@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoCare - Pengaturan</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="css/style.css" rel="stylesheet">
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="logo">
+                <i class="fas fa-car-side"></i>
+                <span>AutoCare</span>
+            </div>
+            <nav>
+                <ul>
+                    <li><a href="index.html"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+                    <li><a href="pelanggan.html"><i class="fas fa-users"></i> Pelanggan</a></li>
+                    <li><a href="kendaraan.html"><i class="fas fa-car"></i> Kendaraan</a></li>
+                    <li><a href="service.html"><i class="fas fa-tools"></i> Service</a></li>
+                    <li><a href="mekanik.html"><i class="fas fa-user-cog"></i> Mekanik</a></li>
+                    <li><a href="inventaris.html"><i class="fas fa-boxes"></i> Inventaris</a></li>
+                    <li><a href="laporan.html"><i class="fas fa-chart-bar"></i> Laporan</a></li>
+                    <li class="active"><a href="pengaturan.html"><i class="fas fa-cog"></i> Pengaturan</a></li>
+                </ul>
+            </nav>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Header -->
+            <header>
+                <div class="header-left">
+                    <h1>Pengaturan</h1>
+                </div>
+                <div class="header-right">
+                    <div class="search-box">
+                        <input type="text" placeholder="Cari...">
+                        <i class="fas fa-search"></i>
+                    </div>
+                    <div class="user-profile">
+                        <img src="images/avatar.jpg" alt="User">
+                        <span>Admin</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Checkpoint Button -->
+            <div class="checkpoint-container">
+                <button class="checkpoint-btn" onclick="createCheckpoint()">
+                    <i class="fas fa-save"></i> Checkpoint
+                </button>
+            </div>
+
+            <!-- Settings Form -->
+            <div class="form-container">
+                <h3>Informasi Perusahaan</h3>
+                <form id="settingsForm" onsubmit="saveSettings(event)">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="companyName">Nama Perusahaan</label>
+                            <input type="text" id="companyName" name="companyName" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="phone">Telepon</label>
+                            <input type="tel" id="phone" name="phone" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="address">Alamat</label>
+                        <input type="text" id="address" name="address" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="email">Email</label>
+                        <input type="email" id="email" name="email" required>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Data Management -->
+            <div class="form-container">
+                <h3>Manajemen Data</h3>
+                <div class="actions-grid" style="grid-template-columns: repeat(3, 1fr);">
+                    <button class="action-btn" onclick="exportData()">
+                        <i class="fas fa-file-export"></i>
+                        <span>Export Data</span>
+                    </button>
+                    <button class="action-btn" onclick="importData()">
+                        <i class="fas fa-file-import"></i>
+                        <span>Import Data</span>
+                    </button>
+                    <button class="action-btn" onclick="resetData()" style="background-color: #f8d7da; color: #721c24;">
+                        <i class="fas fa-trash-restore"></i>
+                        <span>Reset Data</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Autosave Notification -->
+    <div class="autosave-notification">Data tersimpan otomatis</div>
+
+    <!-- JavaScript -->
+    <script src="js/script.js"></script>
+</body>
+</html>
